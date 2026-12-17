@@ -9,10 +9,10 @@ import 'package:voltkit_rtc/voltkit_rtc.dart';
 import '../api/client.dart';
 import '../types.dart';
 import '../util/toast.dart';
-import 'call_service.dart';
 import 'consent.dart';
 import 'errors.dart';
 import 'permissions.dart';
+import 'quality.dart';
 import 'seats.dart';
 
 class Member {
@@ -62,6 +62,9 @@ class RoomEngine extends ChangeNotifier {
           token: credentials.token,
           audioMode: AudioMode.communication,
           pauseCameraInBackground: true,
+          // The SDK's foreground service keeps the room alive in the background. It starts once connected and stops when
+          // the session ends. Its Leave action, and swiping the app away, close the session: onClosed gets `left`.
+          callService: CallServiceOptions(title: room.title, text: 'Tap to return to the room', leaveLabel: 'Leave'),
         ) {
     _wantOnAir = isHost;
     _wire();
@@ -187,9 +190,10 @@ class RoomEngine extends ChangeNotifier {
     // Wired before connecting: tracks already being published arrive during connect().
     _subs.addAll([
       c.onConnectionStateChanged.listen(_onState),
-      c.onClosed.listen((reason) {
-        _stopBackground();
-        onClosed(reason);
+      c.onClosed.listen(onClosed),
+      // Warnings, such as a call service that could not start: the room goes on, so nobody needs to see them.
+      c.onError.listen((err) {
+        if (kDebugMode) debugPrint('[voltkit] ${err.code}: ${err.message}');
       }),
       c.onTrack.listen(_onTrack),
       c.onTrackEnded.listen(_onTrackEnded),
@@ -240,19 +244,9 @@ class RoomEngine extends ChangeNotifier {
     }
     if (_disposed) return;
     _seed();
-    await _startBackground();
     unawaited(setSpeakerphone(true));
     _checkOnAir();
   }
-
-  Future<void> _startBackground() => CallService.start(
-        title: room.title,
-        text: 'Tap to return to the room',
-        leaveLabel: 'Leave',
-        onLeave: () => unawaited(client.close()),
-      );
-
-  void _stopBackground() => unawaited(CallService.stop());
 
   // Seats and room settings: read from the join result, then followed through events. The join result is current
   // again by the time a reconnect says connected, with whatever changed while the socket was away.
@@ -317,13 +311,12 @@ class RoomEngine extends ChangeNotifier {
     if (_publishingNow) return;
     _publishingNow = true;
     try {
-      // With no options publish() sends the highest quality the project allows: pick one on purpose.
       if (room.isVideo) {
-        await client.publish(video: VideoPublishOptions(quality: room.seats > 6 ? VideoQuality.p480 : VideoQuality.p720));
+        final quality = roomQuality(isHost: isHost, seats: room.seats, cap: client.deviceClass?.cap);
+        await client.publish(video: VideoPublishOptions(quality: quality));
       } else {
         await client.publish(constraints: const {'audio': true, 'video': false});
       }
-      await _startBackground();
       unawaited(setSpeakerphone(speakerphone));
     } on RpcError catch (err) {
       // Cut off by the move to the publishing server: publish again once it has moved.
@@ -598,7 +591,6 @@ class RoomEngine extends ChangeNotifier {
     }
     held.dispose();
     speaking.dispose();
-    _stopBackground();
     unawaited(client.close());
     super.dispose();
   }

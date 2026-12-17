@@ -149,7 +149,8 @@ See [`lib/screens/chat_screens.dart`](../lib/screens/chat_screens.dart).
 
 ## Background
 
-Start the foreground service once connected and stop it on leaving (step 2 of the integration guide). With
+The SDK's call service keeps the call alive once the manifest declares it (step 2 of the integration guide): nothing to start or stop.
+`client.callServiceState` says whether it runs, and a start that fails reaches `onError` with `data['feature'] == 'callService'`. With
 `pauseCameraInBackground: true`, viewers see the camera off while the app is in the background, and it comes back on return.
 
 ## Echo
@@ -157,7 +158,7 @@ Start the foreground service once connected and stop it on leaving (step 2 of th
 - `StreamClient.configureAndroidAudio()` first in `main()` gives WebRTC's echo canceller, with the loudspeaker tuning from 0.9.17.
 - Two phones on loudspeaker in one room always echo, with any SDK. Test echo from two separate rooms.
 - **Copy a sound report** (room menu, or a 1v1 call's Safety menu) copies what VoltKit asks for with an echo report: the phone, Android
-  version, where the sound plays, the call volume, and `echoSuppression` and `phoneEchoCanceller` from `getDiagnostics()`. See
+  version, where the sound plays, the call volume, and `audioProcessing` (which echo canceller runs) from `getDiagnostics()`. See
   [`lib/rtc/sound_report.dart`](../lib/rtc/sound_report.dart).
 
 VoltKit's own guide: [Echo on Android](https://voltkit.in/docs/flutter-sdk#echo-on-android).

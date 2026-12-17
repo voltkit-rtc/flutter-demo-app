@@ -67,7 +67,8 @@ flutter run --dart-define=API_URL=https://api.example.com
 | Room chat and hearts | [`lib/components/room/chat.dart`](lib/components/room/chat.dart), [`reactions.dart`](lib/components/room/reactions.dart) | `sendMessage`, `getMessages`, ephemeral messages |
 | Lounge and direct messages | [`lib/screens/chat_screens.dart`](lib/screens/chat_screens.dart) | `ChatClient` |
 | SVGA gifts and entrance effects | [`lib/gifts/`](lib/gifts/) | Gift messages sent by the backend |
-| Staying alive in the background | [`lib/rtc/call_service.dart`](lib/rtc/call_service.dart), [`LiveCallService.kt`](android/app/src/main/kotlin/in/voltkit/livedemo/flutter/LiveCallService.kt) | `pauseCameraInBackground` |
+| Staying alive in the background | [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml), [`lib/rtc/room_engine.dart`](lib/rtc/room_engine.dart) | The SDK's call service: `CallServiceOptions`, `pauseCameraInBackground` |
+| Camera quality | [`lib/rtc/quality.dart`](lib/rtc/quality.dart) | `VideoPublishOptions.quality`, `deviceClass` |
 
 ## How a room works
 
@@ -94,9 +95,10 @@ await client.promote(viewer, Role.cohost);
 | Thing | Why |
 | --- | --- |
 | `StreamClient.configureAndroidAudio()` is the first line of `main()` | It selects WebRTC's own echo canceller, tuned for the loudspeaker on phones whose own canceller is Android's software one (0.9.17), and WebRTC takes that setting only when it starts. Never call flutter_webrtc's `WebRTC.initialize` after it: that wipes the tuning |
-| Room menu → Copy a sound report | Copies what VoltKit asks for with an echo report: the phone, Android version, where the sound plays, the call volume, and the SDK's `echoSuppression` and `phoneEchoCanceller` from `getDiagnostics()`. Also in a 1v1 call's Safety menu |
+| Room menu → Copy a sound report | Copies what VoltKit asks for with an echo report: the phone, Android version, where the sound plays, the call volume, and `audioProcessing` from `getDiagnostics()`: which echo canceller runs, and how it is tuned. Also in a 1v1 call's Safety menu |
 | Two phones in one room echo on the loudspeaker | Each canceller removes only its own speaker's sound. Test in different rooms, or with earphones on one phone |
-| A foreground service runs while in a room | Android cuts an app's network and microphone within seconds of leaving the screen without one |
+| A foreground service runs while in a room or call | Android cuts an app's network and microphone within seconds of leaving the screen without one. It is the SDK's own (0.9.22): the app only declares it in the manifest. Its notification has a Leave button |
+| Co-hosts send 480p, and phones with little memory send less | A co-host's card is at most half the screen, and every phone decodes every card. Naming a quality switches off the SDK's cap for phones with little memory, so the app applies `deviceClass?.cap` itself |
 | `permission_handler` is pinned to 12.0.1 | Version 13 needs compile SDK 37, newer than the Android Gradle Plugin that Flutter 3.47 ships with |
 | flutter_webrtc comes from `third_party/flutter_webrtc` | A copy of 1.6.3 whose Android renderer has an alpha channel. Without it, Impeller can show the background through the video on some phones. See [PATCHED.md](third_party/flutter_webrtc/PATCHED.md) |
 | Impeller is off in debug builds | Its OpenGL path crashes an emulator with no real GPU. Release builds keep it. Delete the line in `android/app/src/debug/AndroidManifest.xml` to run it on a phone |
@@ -108,7 +110,8 @@ flutter analyze
 flutter test    # seats, permissions, layouts, the gift queue, and every gift file through the SVGA player
 ```
 
-The room flows were tested on an Android emulator against the live backend and real VoltKit rooms, with browser-SDK clients as the other people in the room. VoltKit
+The room flows were tested on an Android emulator against the live backend and real VoltKit rooms, with browser-SDK clients as the other people in the room, on
+`voltkit_rtc` up to 0.9.16. 0.9.23 passes the checks above, and the app builds and starts on the emulator, but no room has been run on it yet. VoltKit
 has not tested `voltkit_rtc` on an iPhone, and neither has this app: the iOS project is set up, but treat it as untested.
 
 ## Release builds

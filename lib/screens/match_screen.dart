@@ -12,9 +12,9 @@ import '../components/room/sheets.dart';
 import '../components/ui.dart';
 import '../config.dart';
 import '../icons.dart';
-import '../rtc/call_service.dart';
 import '../rtc/consent.dart';
 import '../rtc/errors.dart';
+import '../rtc/quality.dart';
 import '../rtc/sound_report.dart';
 import '../rtc/video_views.dart';
 import '../state/session.dart';
@@ -97,6 +97,7 @@ class _CallViewState extends State<_CallView> {
     token: widget.call.token,
     audioMode: AudioMode.communication,
     pauseCameraInBackground: true,
+    callService: const CallServiceOptions(title: '${Voltkit.appName} call', text: 'Tap to return to the call', leaveLabel: 'End call'),
   );
   final _subs = <StreamSubscription<dynamic>>[];
   final _text = TextEditingController();
@@ -133,9 +134,8 @@ class _CallViewState extends State<_CallView> {
         setState(() => _state = s.state);
         _sync();
       }),
-      c.onClosed.listen((reason) {
-        if (reason != ClosedReason.left) widget.onPeerLeft();
-      }),
+      // This screen stops listening before it closes the call itself, so `left` here is the notification's End call.
+      c.onClosed.listen((reason) => reason == ClosedReason.left ? widget.onStop() : widget.onPeerLeft()),
       c.onTrack.listen((t) {
         setState(() {
           if (t.source == 'camera') _video = t;
@@ -206,8 +206,7 @@ class _CallViewState extends State<_CallView> {
       await _client.connect();
       if (!mounted) return;
       if (_client.participants.any((p) => p.identity == _peer.id)) setState(() => _setPeerHere(true));
-      unawaited(CallService.start(title: '${Voltkit.appName} call', text: 'Tap to return to the call', leaveLabel: 'End call', onLeave: widget.onStop));
-      await _client.publish(video: const VideoPublishOptions(quality: VideoQuality.p720));
+      await _client.publish(video: VideoPublishOptions(quality: withinPhone(VideoQuality.p720, _client.deviceClass?.cap)));
       await _client.setSpeakerphoneOn(true);
       _sync();
     } on RpcError catch (err) {
@@ -304,7 +303,6 @@ class _CallViewState extends State<_CallView> {
     for (final s in _subs) {
       s.cancel();
     }
-    unawaited(CallService.stop());
     unawaited(_client.close());
     unawaited(WakelockPlus.disable());
     _text.dispose();

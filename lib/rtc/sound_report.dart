@@ -7,16 +7,7 @@ import 'package:voltkit_rtc/voltkit_rtc.dart';
 import '../config.dart';
 import '../util/toast.dart';
 
-const _channel = MethodChannel('voltkit_live/call_service');
-
-/// The last value the SDK recorded for [event] in its diagnostics log, such as `echoSuppression` (which echo suppression
-/// it chose on this phone, and why) or `phoneEchoCanceller` (what the phone's own canceller is).
-String? _latest(Diagnostics d, String event) {
-  for (final e in d.log.reversed) {
-    if (e.event == event) return e.detail is String ? e.detail as String : jsonEncode(e.detail);
-  }
-  return null;
-}
+const _channel = MethodChannel('voltkit_live/device');
 
 /// Copies what VoltKit asks for when someone reports an echo or other sound trouble: the phone, its Android version,
 /// where the sound plays and how loud, the SDK's echo choices, and its whole diagnostics snapshot. The person then pastes
@@ -38,9 +29,8 @@ Future<void> copySoundReport(StreamClient client, {required bool loudspeaker}) a
       'Phone: ${phone['manufacturer'] ?? '?'} ${phone['model'] ?? '?'}, Android ${phone['android'] ?? '?'} (API ${phone['sdk'] ?? '?'})',
       'Sound from: ${phone['route'] ?? 'unknown'} (the app asked for the ${loudspeaker ? 'loudspeaker' : 'earpiece'}), call volume $volume',
       'SDK: voltkit_rtc $sdkVersion',
-      'echoCanceller: ${_latest(d, 'echoCanceller') ?? 'not recorded'}',
-      'echoSuppression: ${_latest(d, 'echoSuppression') ?? 'not recorded'}',
-      'phoneEchoCanceller: ${_latest(d, 'phoneEchoCanceller') ?? 'not recorded'}',
+      // Which canceller runs, the loudspeaker tuning chosen and why, and what the phone's own canceller is.
+      for (final name in ['echoCanceller', 'echoSuppression', 'phoneEchoCanceller']) '$name: ${d.audioProcessing[name] ?? 'not recorded'}',
       '',
       'Diagnostics:',
       const JsonEncoder.withIndent('  ').convert(d.toJson()),

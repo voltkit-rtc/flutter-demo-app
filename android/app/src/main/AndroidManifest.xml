@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Keep a room's sound and connection alive while the app is in the background. See LiveCallService.kt. -->
+    <!-- Keep a room's sound and connection alive while the app is in the background. See the service below. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -39,8 +39,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- VoltKit's call service. The SDK starts and stops it, once it is declared here. Its icon is
+             res/drawable/voltkit_call_notification_icon.xml. -->
         <service
-            android:name=".LiveCallService"
+            android:name="in.voltkit.rtc.VoltkitCallService"
             android:exported="false"
             android:foregroundServiceType="microphone|mediaPlayback" />
         <!-- Don't delete the meta-data below.

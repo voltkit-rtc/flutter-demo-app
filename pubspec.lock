@@ -968,10 +968,10 @@ packages:
     dependency: "direct main"
     description:
       name: voltkit_rtc
-      sha256: "157d2dd4dfc47321dfb2d602ed51d6ea38ff0d1fd779878e3045b85107f3fc32"
+      sha256: adfa7b332c267d402392b7a516ab25643218cdd5de9af79bdd6e9678c14b7d29
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.17"
+    version: "0.9.23"
   wakelock_plus:
     dependency: "direct main"
     description:

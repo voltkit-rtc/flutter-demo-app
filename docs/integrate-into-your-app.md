@@ -16,7 +16,7 @@ You need a VoltKit project and a backend that mints tokens. The backend for this
 ```yaml
 # pubspec.yaml
 dependencies:
-  voltkit_rtc: ^0.9.17
+  voltkit_rtc: ^0.9.23
   flutter_webrtc: ^1.6.3      # draws the video; voltkit_rtc runs on it
   permission_handler: ^12.0.1  # camera and microphone prompts
 ```
@@ -56,16 +56,18 @@ In `android/app/src/main/AndroidManifest.xml`:
 
 <application ...>
     <service
-        android:name=".LiveCallService"
+        android:name="in.voltkit.rtc.VoltkitCallService"
         android:exported="false"
         android:foregroundServiceType="microphone|mediaPlayback" />
 </application>
 ```
 
 **Why the service:** Android cuts an app's network and microphone within seconds of it leaving the screen. A foreground service with a
-notification keeps a call alive. Copy [`LiveCallService.kt`](../android/app/src/main/kotlin/in/voltkit/livedemo/flutter/LiveCallService.kt),
-the channel in [`MainActivity.kt`](../android/app/src/main/kotlin/in/voltkit/livedemo/flutter/MainActivity.kt) and
-[`lib/rtc/call_service.dart`](../lib/rtc/call_service.dart). Start it once connected, stop it on leaving.
+notification keeps a call alive. From 0.9.22 the SDK ships one, and declaring it is all it needs: the SDK starts it when the call connects
+and stops it when the session ends. Its words come from `CallServiceOptions` (step 6). For your own icon, add a white drawable named
+`voltkit_call_notification_icon`, as in [`res/drawable`](../android/app/src/main/res/drawable/voltkit_call_notification_icon.xml).
+
+**Upgrading from your own service?** Remove it, or pass `callService: const CallServiceOptions.disabled()`, so there are not two.
 
 ## 3. Set up audio first
 
@@ -133,6 +135,7 @@ final client = StreamClient(
   token: credentials.token,
   audioMode: AudioMode.communication, // anyone may be asked on stage
   pauseCameraInBackground: true,      // viewers see the camera off, not a frozen picture
+  callService: CallServiceOptions(title: room.title, text: 'Tap to return to the room', leaveLabel: 'Leave'),
 );
 
 // Listen before connecting: tracks already live arrive during connect().
@@ -144,6 +147,8 @@ client.onClosed.listen(onClosed);
 await client.connect(metadata: {'name': me.name, 'avatar': me.avatar});
 ```
 
+**The notification's Leave** closes the session, and so does swiping the app away: `onClosed` gets `left`. Close the room's screen there.
+
 **Why `metadata`:** everyone else reads it from `participants` and `onParticipantUpdated`, so names and avatars show without another
 request. One client is one session: after `close()` or a final `onClosed`, make a new `StreamClient` to join again. See
 [`lib/rtc/room_engine.dart`](../lib/rtc/room_engine.dart), which holds all the room logic in one class.
@@ -152,11 +157,16 @@ request. One client is one session: after `close()` or a final `onClosed`, make 
 
 ```dart
 // A video room. With no quality, publish() sends the highest the project allows: choose one.
-await client.publish(video: const VideoPublishOptions(quality: VideoQuality.p720));
+final weak = client.deviceClass?.cap == VideoQuality.p480; // a phone with little memory
+await client.publish(video: VideoPublishOptions(quality: weak ? VideoQuality.p480 : VideoQuality.p720));
 
 // An audio room.
 await client.publish(constraints: const {'audio': true, 'video': false});
 ```
+
+**Why `deviceClass`:** with no quality, the SDK holds phones with little memory to 480p or 720p (0.9.22). A quality you name is sent as
+named, so apply the cap yourself. This app also sends co-hosts at 480p, since their cards are small:
+[`lib/rtc/quality.dart`](../lib/rtc/quality.dart).
 
 **When:** a host publishes after connecting; anyone else after `onRoleChanged` makes them a co-host. A promotion can move the client to
 another server, so `publish()` may fail with the `RpcError` code `disconnected`. A publish that throws is over: call it again once
